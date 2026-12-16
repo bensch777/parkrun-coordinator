@@ -23,7 +23,7 @@ Damit dein iPhone den Text einfach lesen kann, muss dieses Repository **Public**
 Damit der Scraper nicht geblockt wird, nutzen wir einen Proxy. Hinterlege diesen unter `Settings` -> `Secrets and variables` -> `Actions`:
 
 *   **Name**: `ROSTER_PROXY`
-*   **Value**: Dein Proxy-String (z.B. `gw-eu.lemonclub.io:5555:...`)
+*   **Value**: Dein Proxy-String im Format `host:port:user:passwort` (z.B. `gw-eu.lemonclub.io:5555:...`), ohne Anführungszeichen. Alternativ `http://user:passwort@host:port`.
 
 ### 3. iPhone / iOS Kurzbefehl
 
