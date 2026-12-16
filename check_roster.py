@@ -5,6 +5,7 @@ import urllib.parse
 import sys
 import webbrowser
 import argparse
+import time
 
 # Set stdout to handle UTF-8
 sys.stdout.reconfigure(encoding='utf-8')
@@ -35,19 +36,26 @@ def get_roster_page(url, proxy=None):
         # Never print credentials: logs of a public repo are public
         print(f"Using proxy: {proxy.rsplit('@', 1)[-1]}")
 
-    try:
-        response = requests.get(url, headers=headers, proxies=proxies)
-        response.raise_for_status()
-        return response.text
-    except requests.RequestException as e:
-        message = str(e)
-        if proxy:
-            # Keep proxy credentials out of the (public) log
-            for secret in urllib.parse.urlsplit(proxy).netloc.rsplit("@", 1)[0].split(":"):
-                if secret:
-                    message = message.replace(secret, "***").replace(urllib.parse.unquote(secret), "***")
-        print(f"Error fetching the page: {message}")
-        sys.exit(1)
+    # Residential proxies regularly fail single requests (e.g. 502 from a dead
+    # exit node), so try a few times before giving up.
+    attempts = 4
+    for attempt in range(1, attempts + 1):
+        try:
+            response = requests.get(url, headers=headers, proxies=proxies, timeout=30)
+            response.raise_for_status()
+            return response.text
+        except requests.RequestException as e:
+            message = str(e)
+            if proxy:
+                # Keep proxy credentials out of the (public) log
+                for secret in urllib.parse.urlsplit(proxy).netloc.rsplit("@", 1)[0].split(":"):
+                    if secret:
+                        message = message.replace(secret, "***").replace(urllib.parse.unquote(secret), "***")
+            print(f"Attempt {attempt}/{attempts} failed: {message}")
+            if attempt < attempts:
+                time.sleep(5 * attempt)
+    print("Error fetching the page: all attempts failed.")
+    sys.exit(1)
 
 def parse_roster(html_content):
     soup = BeautifulSoup(html_content, 'html.parser')
