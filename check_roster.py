@@ -9,31 +9,44 @@ import argparse
 # Set stdout to handle UTF-8
 sys.stdout.reconfigure(encoding='utf-8')
 
+def normalize_proxy(proxy):
+    """Accepts host:port:user:pass, user:pass@host:port or a full URL
+    (each with or without scheme) and returns a proxy URL for requests."""
+    proxy = proxy.strip().strip('"\'')
+    scheme = "http"
+    if "://" in proxy:
+        scheme, proxy = proxy.split("://", 1)
+    if "@" not in proxy and proxy.count(":") >= 3:
+        # "host:port:user:pass" format commonly provided by proxy services
+        host, port, user, password = proxy.split(":", 3)
+        user = urllib.parse.quote(user, safe="")
+        password = urllib.parse.quote(password, safe="")
+        proxy = f"{user}:{password}@{host}:{port}"
+    return f"{scheme}://{proxy}"
+
 def get_roster_page(url, proxy=None):
     headers = {
         "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/91.0.4472.124 Safari/537.36"
     }
     proxies = None
     if proxy:
-        # Handle "host:port:user:pass" format commonly provided by proxy services
-        if "://" not in proxy and proxy.count(":") == 3:
-            parts = proxy.split(":")
-            host = parts[0]
-            port = parts[1]
-            user = parts[2]
-            password = parts[3]
-            proxy = f"http://{user}:{password}@{host}:{port}"
-            print(f"Formatted proxy to: http://{user}:***@{host}:{port}")
-        
+        proxy = normalize_proxy(proxy)
         proxies = {"http": proxy, "https": proxy}
-        print(f"Using proxy: {proxy}")
-        
+        # Never print credentials: logs of a public repo are public
+        print(f"Using proxy: {proxy.rsplit('@', 1)[-1]}")
+
     try:
         response = requests.get(url, headers=headers, proxies=proxies)
         response.raise_for_status()
         return response.text
     except requests.RequestException as e:
-        print(f"Error fetching the page: {e}")
+        message = str(e)
+        if proxy:
+            # Keep proxy credentials out of the (public) log
+            for secret in urllib.parse.urlsplit(proxy).netloc.rsplit("@", 1)[0].split(":"):
+                if secret:
+                    message = message.replace(secret, "***").replace(urllib.parse.unquote(secret), "***")
+        print(f"Error fetching the page: {message}")
         sys.exit(1)
 
 def parse_roster(html_content):
