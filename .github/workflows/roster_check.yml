@@ -12,6 +12,8 @@ permissions:
 jobs:
   check-roster:
     runs-on: ubuntu-latest
+    # Up to 8 attempts of 30s each plus about 10 minutes of waiting in between
+    timeout-minutes: 25
     steps:
       - name: Checkout code
         uses: actions/checkout@v3

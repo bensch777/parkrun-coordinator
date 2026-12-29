@@ -37,8 +37,10 @@ def get_roster_page(url, proxy=None):
         print(f"Using proxy: {proxy.rsplit('@', 1)[-1]}")
 
     # Residential proxies regularly fail single requests (e.g. 502 from a dead
-    # exit node), so try a few times before giving up.
-    attempts = 4
+    # exit node), and sometimes for several minutes in a row. Spread the
+    # attempts over about ten minutes before giving up.
+    delays = [5, 15, 30, 60, 120, 180, 180]
+    attempts = len(delays) + 1
     for attempt in range(1, attempts + 1):
         try:
             response = requests.get(url, headers=headers, proxies=proxies, timeout=30)
@@ -53,7 +55,9 @@ def get_roster_page(url, proxy=None):
                         message = message.replace(secret, "***").replace(urllib.parse.unquote(secret), "***")
             print(f"Attempt {attempt}/{attempts} failed: {message}")
             if attempt < attempts:
-                time.sleep(5 * attempt)
+                delay = delays[attempt - 1]
+                print(f"Retrying in {delay}s...", flush=True)
+                time.sleep(delay)
     print("Error fetching the page: all attempts failed.")
     sys.exit(1)
 
